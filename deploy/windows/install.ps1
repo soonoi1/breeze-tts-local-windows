@@ -3,6 +3,7 @@ param(
   [ValidateSet('auto', 'wsl', 'native')]
   [string]$Mode = 'auto',
   [string]$DistroName = 'Ubuntu',
+  [switch]$AllowLan,
   [switch]$SkipModel,
   [switch]$NoAutoStart,
   [string]$TorchIndexUrl = 'https://mirror.sjtu.edu.cn/pytorch-wheels/cu128',
@@ -75,6 +76,7 @@ function Invoke-RegisterTasks([string]$ResolvedMode, [string]$NativePython, [str
   $common = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $register,
     '-Mode', $ResolvedMode, '-RepoRoot', $RepoRoot, '-DistroName', $DistroName,
     '-PythonPath', $NativePython, '-ProxyPort', "$Port")
+  if ($AllowLan) { $common += '-AllowLan' }
   if ($ResolvedMode -eq 'native') { $common += @('-ModelDir', $NativeModel) }
   & powershell.exe @common
   if ($LASTEXITCODE -ne 0) { throw "Scheduled task registration failed with exit code $LASTEXITCODE" }

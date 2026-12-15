@@ -3,7 +3,7 @@
 ## Data flow
 
 ```text
-client / CCAgent
+local client
       │ HTTP multipart POST /v1/audio/speech
       ▼
 Windows :9000  (deploy/windows/tcpproxy.py in WSL mode)

@@ -97,7 +97,7 @@ def serve(listen_host: str, listen_port: int, distro: str, wsl_port: int, log_pa
         server.listen(128)
         log.info("listening on %s:%s -> WSL %s:%s", listen_host, listen_port, distro, wsl_port)
         while True:
-            client, address = server.accept()
+            client, _ = server.accept()
             client.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
             thread = threading.Thread(
                 target=handle,
@@ -105,12 +105,11 @@ def serve(listen_host: str, listen_port: int, distro: str, wsl_port: int, log_pa
                 daemon=True,
             )
             thread.start()
-            log.info("accepted %s", address)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--listen-host", default="0.0.0.0")
+    parser.add_argument("--listen-host", default="127.0.0.1")
     parser.add_argument("--listen-port", type=int, default=9000)
     parser.add_argument("--distro", default="Ubuntu")
     parser.add_argument("--wsl-port", type=int, default=7860)

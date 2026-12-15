@@ -24,7 +24,7 @@ def file_field(boundary: str, name: str, path: Path) -> bytes:
     content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return (
         f"--{boundary}\r\n"
-        f"Content-Disposition: form-data; name=\"{name}\"; filename=\"{path.name}\"\r\n"
+        f"Content-Disposition: form-data; name=\"{name}\"; filename=\"reference{mimetypes.guess_extension(content_type) or '.bin'}\"\r\n"
         f"Content-Type: {content_type}\r\n\r\n"
     ).encode() + path.read_bytes() + b"\r\n"
 
@@ -74,7 +74,7 @@ def main() -> None:
         first_byte = None
         chunks: list[bytes] = []
         while True:
-            chunk = response.read(65536)
+            chunk = response.read1(65536)
             if not chunk:
                 break
             if first_byte is None:
@@ -82,6 +82,8 @@ def main() -> None:
             chunks.append(chunk)
         pcm = b"".join(chunks)
         sample_rate = int(response.headers.get("X-Sample-Rate", "24000"))
+    if not pcm or len(pcm) % 2 or sample_rate <= 0:
+        raise ValueError("Expected a nonempty PCM16 stream with a positive sample rate")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(pcm_to_wav(pcm, sample_rate))
     elapsed = time.monotonic() - started

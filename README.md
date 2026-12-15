@@ -6,9 +6,25 @@
 > reproducible Windows/WSL2 deployment layer. It intentionally does **not** contain model
 > weights, API keys, certificates, or anyone's reference voice recording.
 
-## 你要做什么
+[![CI](https://github.com/soonoi1/breeze-tts-local-windows/actions/workflows/ci.yml/badge.svg)](https://github.com/soonoi1/breeze-tts-local-windows/actions/workflows/ci.yml)
+[English quick start](docs/quickstart.md) · [架构与 API](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
 
-在公司 Windows 电脑上打开 PowerShell，执行：
+这是社区维护的 Windows 部署项目。推理代码采用 [Apache 2.0](LICENSE)，
+权重另受[研究与非商业许可](MODEL_LICENSE)约束。请只使用获授权的声音。
+
+## 安装前须知
+
+- 需要 NVIDIA GPU、兼容的驱动和 Git。安装会下载依赖与模型，注册登录任务。
+- 本版本重新注册任务后，Windows 端口默认只监听 127.0.0.1。旧任务不会自动更新。
+  依赖跨设备访问的用户升级时需在安装命令后加 `-AllowLan`，该选项会监听所有网卡，
+  并尝试添加专用网络本地子网入站规则。已有防火墙规则不会自动删除。
+- API 没有内置身份验证。请勿暴露到公网。WSL 内部仍监听所有接口的 7860 端口，
+  使用镜像网络时请单独检查 WSL 防火墙。
+- 模型预热可能较慢。先用 `Invoke-RestMethod http://127.0.0.1:9000/health` 查看状态。
+
+## 快速开始
+
+在目标 Windows 电脑上打开 PowerShell，执行：
 
 ```powershell
 git clone https://github.com/soonoi1/breeze-tts-local-windows.git
@@ -27,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\windows\install.ps1
 7. 注册登录自启任务；
 8. 启动服务并等待 `/health` 变为 `200`。
 
-如果公司电脑已经装好 WSL2，推荐明确指定：
+如果本机已经装好 WSL2，推荐明确指定：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy\windows\install.ps1 -Mode wsl
@@ -57,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\windows\install.ps1 -Mode nati
 ```powershell
 python .\examples\http_client.py `
   --url http://127.0.0.1:9000 `
-  --text "你好，这是公司电脑上的本地 Breeze TTS。" `
+  --text "你好，这是本地 Breeze TTS。" `
   --instruction "一位温和、清晰、自然的中文助手。" `
   --cfg-scale 4 `
   --output .\outputs\hello.wav
@@ -114,7 +130,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\windows\install.ps1 -Mode auto
 - PyTorch CUDA 12.8：`https://mirror.sjtu.edu.cn/pytorch-wheels/cu128`
 - 其他 Python 包：PyPI
 
-公司电脑网络不同，可以覆盖：
+本机网络不同，可以覆盖：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy\windows\install.ps1 `
@@ -133,7 +149,7 @@ Linux Triton + CUDA graphs 是 Breeze 的实时路径。已验证的 RTX 4090 �
 
 WSL2 安装需要 Windows 的 `VirtualMachinePlatform` 和 `Windows Subsystem for Linux`。
 如果这两个功能不存在，`-Mode wsl` 会明确停止并提示重启；`-Mode auto` 则不会强行重启
-公司的电脑，而是回退到 native eager。
+系统，而是回退到 native eager。
 
 ### native Windows eager（回退）
 
@@ -170,17 +186,6 @@ breeze-tts-local-windows/
 6. Windows 转发器只对 `connect()` 设置 10 秒建连超时，连接成功后立即
    `settimeout(None)`；模型懒加载首字节可能需要约 50 秒，不能让读 socket 继承 10 秒超时。
 
-## 给公司电脑上的 AI 的操作指令
-
-如果你让 Codex/Claude/其他 AI 读取这个仓库，请让它遵循：
-
-1. 先读本 README 和 `docs/architecture.md`；
-2. 直接运行 `deploy/windows/install.ps1`，不要手写绝对路径；
-3. 先运行 `health.ps1`，确认旧服务状态后再重启；
-4. 不要把 `.env`、`secrets.json`、证书、`*.safetensors`、`voices/` 下的真实录音提交；
-5. 不要启动第二个 Breeze 实例，24 GB 显存会互相争抢；
-6. 生成失败时先看 `health.ps1` 和任务状态，不要重复安装模型。
-
 ## 许可证和模型使用限制
 
 本仓库中的推理源代码来自 BreezeBlue 官方仓库，源代码采用 Apache License 2.0；模型权重、
@@ -191,3 +196,13 @@ breeze-tts-local-windows/
 - Upstream source: https://github.com/breezeblue-ai/breeze-tts
 - Model: https://huggingface.co/BreezeBlue/Breeze-TTS-2
 - Upstream baseline commit: `ca632ce6c4d05f7985da4eab29b1a5d445b43f7b`
+
+## 无 GPU 测试
+
+~~~sh
+python -m pip install pytest
+python -m pytest tests/test_deployment.py tests/test_warmup_profile.py tests/test_client.py -q
+~~~
+
+这些测试使用模拟响应，不下载模型。需要把生成的 PCM 转为双声道时，可参考
+[Airsounder Core 的流式转换示例](https://github.com/soonoi1/airsounder-core)。

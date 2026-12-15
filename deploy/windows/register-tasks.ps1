@@ -7,10 +7,12 @@ param(
   [string]$PythonPath = '',
   [string]$ModelDir = '',
   [int]$ProxyPort = 9000,
+  [switch]$AllowLan,
   [switch]$NoFirewall
 )
 
 $ErrorActionPreference = 'Stop'
+$listenAddress = if ($AllowLan) { '0.0.0.0' } else { '127.0.0.1' }
 $RepoRoot = (Resolve-Path $RepoRoot).Path
 if ([string]::IsNullOrWhiteSpace($PythonPath)) {
   $PythonPath = (Get-Command python.exe -ErrorAction SilentlyContinue).Source
@@ -47,18 +49,18 @@ if ($Mode -eq 'wsl') {
   $wslAction = New-ScheduledTaskAction -Execute $wsl -Argument $wslArg
   $proxyScript = Join-Path $RepoRoot 'deploy\windows\tcpproxy.py'
   $proxyLog = Join-Path $RepoRoot 'data\breeze-proxy.log'
-  $proxyArg = "`"$proxyScript`" --distro `"$DistroName`" --listen-host 0.0.0.0 --listen-port $ProxyPort --wsl-port 7860 --log-file `"$proxyLog`""
+  $proxyArg = "`"$proxyScript`" --distro `"$DistroName`" --listen-host $listenAddress --listen-port $ProxyPort --wsl-port 7860 --log-file `"$proxyLog`""
   $proxyAction = New-ScheduledTaskAction -Execute $PythonPath -Argument $proxyArg -WorkingDirectory $RepoRoot
   Register-BreezeTask -Name 'Breeze TTS WSL' -Action $wslAction
   Register-BreezeTask -Name 'Breeze TTS PortProxy' -Action $proxyAction
 } else {
   if ([string]::IsNullOrWhiteSpace($ModelDir)) { throw '-ModelDir is required in native mode.' }
-  $nativeArg = "-m breeze_infer.api `"$ModelDir`" --host 0.0.0.0 --port $ProxyPort --no-fast-all"
+  $nativeArg = "-m breeze_infer.api `"$ModelDir`" --host $listenAddress --port $ProxyPort --no-fast-all"
   $nativeAction = New-ScheduledTaskAction -Execute $PythonPath -Argument $nativeArg -WorkingDirectory $RepoRoot
   Register-BreezeTask -Name 'Breeze TTS Native' -Action $nativeAction
 }
 
-if (-not $NoFirewall) {
+if ($AllowLan -and -not $NoFirewall) {
   try {
     $ruleName = "Breeze TTS Local API $ProxyPort"
     if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {

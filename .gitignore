@@ -39,3 +39,16 @@ htmlcov/
 *.log
 Thumbs.db
 Desktop.ini
+*.m4a
+*.ogg
+*.aac
+*.opus
+*.webm
+*.pcm
+*.pfx
+*.p12
+*.crt
+*.cer
+*.har
+*.dmp
+.DS_Store
